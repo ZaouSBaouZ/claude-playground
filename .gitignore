@@ -1,0 +1,16 @@
+# Genereras av NAT-setup.ps1 (lokalt per maskin)
+icon.ico
+icon.png
+desktop.ini
+*.lnk
+
+# OS-skräp
+Thumbs.db
+ehthumbs.db
+.DS_Store
+Desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,19 @@
+{
+  "name": "Claude Playground – kreativ open source-lekplats",
+  "short_name": "Claude Playground",
+  "description": "En kreativ open source-lekplats för nybörjare. Brainstorma, upptäck communityns bästa gratisverktyg, utforska nätkartan och kombinera verktyg till nya idéer. Inofficiellt projekt, inte affilierat med Anthropic.",
+  "lang": "sv",
+  "dir": "ltr",
+  "start_url": "index.html",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["utilities", "productivity", "developer"],
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "icon.png", "type": "image/png", "sizes": "256x256", "purpose": "any" },
+    { "src": "icon.png", "type": "image/png", "sizes": "256x256", "purpose": "maskable" }
+  ]
+}

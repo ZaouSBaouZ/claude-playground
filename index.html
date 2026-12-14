@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Claude Playground – en kreativ open source-lekplats för nybörjare. Brainstorma, upptäck communityns bästa gratisverktyg, utforska nätkartan och kombinera verktyg till nya idéer.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#000000">
+<title>Claude Playground</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Claude Playground">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="web"></div>
+<div class="wrap">
+  <header>
+    <div class="logo">Claude Playground</div>
+    <div class="tagline">En kreativ open source-lekplats för nybörjare — brainstorma, upptäck communityns bästa gratisverktyg och bygg något eget</div>
+    <div class="stats" id="stats" aria-hidden="true"></div>
+  </header>
+
+  <div class="toolbar">
+    <div class="searchbar">
+      <span class="ico">🔍</span>
+      <input id="search" type="text" placeholder="Sök appar, t.ex. bild, AI, osint, pdf, karta…" autofocus>
+    </div>
+    <div class="worlds" id="worlds"></div>
+    <div class="worldblurb" id="worldblurb"></div>
+    <div class="cats" id="cats"></div>
+  </div>
+  <div class="count" id="count"></div>
+  <noscript><div class="nojs">Claude Playground behöver JavaScript för att visa och söka bland verktygen. Slå på JavaScript och ladda om sidan.</div></noscript>
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    Claude Playground — ett inofficiellt community-projekt, inte affilierat med eller godkänt av Anthropic. Alla verktyg är offentliga, lagliga och gratis (open source eller fria tjänster).<br>
+    Klicka på en ikon för att öppna den i ny flik. Sök med stavfelstolerans (Fuse.js).<br>
+    Loggorna hämtas från webben; appar utan logo får en färgkodad ikon. Resten fungerar offline.
+  </footer>
+</div>
+
+<!-- Delarna byggs ihop: sökmotor → data → logik -->
+<script src="fuse.min.js"></script>
+<script src="data.js"></script>
+<script src="recipes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
