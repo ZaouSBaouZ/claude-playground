@@ -225,6 +225,7 @@ window.TOOLS = [
   {n:"MITRE ATT&CK", d:"Kunskapsbas över angriparteknik och taktik.", u:"https://attack.mitre.org/", c:"Säkerhet", e:"🎯", r:4.33, k:"karta över angreppstekniker"},
   {n:"NVD (CVE)", d:"Officiell databas över kända sårbarheter.", u:"https://nvd.nist.gov/", c:"Säkerhet", e:"📋", r:4.33, k:"databas av kända sårbarheter"},
   {n:"SecLists", d:"Enorm samling ordlistor för säkerhetstester.", u:"https://github.com/danielmiessler/SecLists", c:"Säkerhet", e:"📚", r:4.33, k:"ordlistor för säkerhetstester"},
+  {n:"Ventoy", d:"Lägg flera ISO:er på en USB och boota vilken som helst.", u:"https://www.ventoy.net/", c:"Säkerhet", e:"💾", r:4.67, k:"multiboot-USB för flera ISO-filer"},
   {n:"ffuf", d:"Snabbt verktyg för att hitta dolda webbmappar/filer.", u:"https://github.com/ffuf/ffuf", c:"Säkerhet", e:"🚀", r:4.33, k:"snabb webb-fuzzing"},
   {n:"Aircrack-ng", d:"Verktygssvit för att testa wifi-säkerhet.", u:"https://www.aircrack-ng.org/", c:"Säkerhet", e:"📶", r:4.33, k:"testa WiFi-säkerhet"},
   {n:"John the Ripper", d:"Klassisk lösenordsknäckare för analys.", u:"https://www.openwall.com/john/", c:"Säkerhet", e:"🔓", r:4.33, k:"knäck lösenord"},
@@ -256,6 +257,16 @@ window.TOOLS = [
   {n:"Kerbrute", d:"Räkna upp och testa Kerberos-konton i AD.", u:"https://github.com/ropnop/kerbrute", c:"Red Team", e:"🎟️", r:4, k:"testa Kerberos-konton"},
   {n:"Evil-WinRM", d:"Red team-skal mot Windows via WinRM.", u:"https://github.com/Hackplayers/evil-winrm", c:"Red Team", e:"👺", r:4, k:"WinRM-skal för pentest"},
   {n:"DVWA", d:"\"Damn Vulnerable Web App\" för säker övning.", u:"https://github.com/digininja/DVWA", c:"Red Team", e:"🩹", r:4, k:"sårbar webbapp att öva på"},
+  {n:"Katana", d:"Snabb webb-crawler för kartläggning (ProjectDiscovery).", u:"https://github.com/projectdiscovery/katana", c:"Red Team", e:"🥷", r:4.33, k:"crawla och kartlägg webbplatser"},
+  {n:"Osmedeus", d:"Ramverk som orkestrerar recon och skanning automatiskt.", u:"https://github.com/j3ssie/osmedeus", c:"Red Team", e:"🛰️", r:4.33, k:"orkestrerad automatisk recon"},
+  {n:"reNgine", d:"Automatiserad recon med pipelines och snyggt gränssnitt.", u:"https://github.com/yogeshojha/rengine", c:"Red Team", e:"🧭", r:4.33, k:"automatiserad recon-plattform"},
+  {n:"AutoRecon", d:"Kör recon i många trådar och samlar resultaten (auktoriserat).", u:"https://github.com/Tib3rius/AutoRecon", c:"Red Team", e:"⚙️", r:4.33, k:"flertrådad automatisk recon"},
+  {n:"garak", d:"Sårbarhetsskanner för LLM:er — jailbreaks, läckor, prompt-injektion (NVIDIA).", u:"https://github.com/NVIDIA/garak", c:"AI red team", e:"🤺", r:4.67, k:"skanna LLM:er efter sårbarheter"},
+  {n:"PyRIT", d:"Microsofts open source-ramverk för AI-red-teaming.", u:"https://github.com/Azure/PyRIT", c:"AI red team", e:"🧪", r:4.67, k:"ramverk för att red-teama AI"},
+  {n:"promptfoo", d:"Testa och red-teama promptar och modeller systematiskt.", u:"https://github.com/promptfoo/promptfoo", c:"AI red team", e:"📊", r:4.67, k:"testa och red-teama promptar"},
+  {n:"Giskard", d:"Hitta brister och bias i AI-appar innan de går live.", u:"https://github.com/Giskard-AI/giskard", c:"AI red team", e:"🔬", r:4.33, k:"hitta brister i AI-modeller"},
+  {n:"LLM Guard", d:"Skyddslager som filtrerar in- och utdata till LLM-appar.", u:"https://github.com/protectai/llm-guard", c:"AI red team", e:"🛡️", r:4.33, k:"skydda LLM-appar mot attacker"},
+  {n:"PentestGPT", d:"AI-driven vägledning genom pentest-steg (auktoriserat/CTF).", u:"https://github.com/GreyDGL/PentestGPT", c:"AI red team", e:"🧠", r:4.67, k:"AI-assisterad pentest-vägledning"},
   {n:"TryHackMe", d:"Nybörjarvänliga hacking-övningar i webbläsaren.", u:"https://tryhackme.com/", c:"Hacking-labb", e:"🧪", r:5, k:"öva hacking lagligt i labb"},
   {n:"Hack The Box", d:"Hyllad plattform för pentest-träning.", u:"https://www.hackthebox.com/", c:"Hacking-labb", e:"📦", r:5, k:"öva hacking lagligt i labb"},
   {n:"Web Security Academy", d:"PortSwiggers gratis labb för webbsäkerhet.", u:"https://portswigger.net/web-security", c:"Hacking-labb", e:"🕷️", r:4.67, k:"lär dig webbsäkerhet gratis"},
@@ -670,4 +681,4 @@ window.TOOLS = [
   {n:"AgentScope", d:"Plattform för att bygga robusta multi-agent-applikationer.", u:"https://github.com/agentscope-ai/agentscope", c:"AI-agenter", e:"🔭", r:4.3, k:"multi-agent-plattform"}
 ];
 
-window.CAT_ICONS = {"Hitta verktyg":"🧭","GitHub-stjärnor":"⭐","Ekosystem":"🕸️","Coola sajter":"🎪","AI":"🤖","Claude & AI":"💬","AI-agenter":"🦾","OSINT":"🕵️","Säkerhet":"🛡️","Red Team":"🥷","Hacking-labb":"🎯","Integritet":"🔒","Självhostat":"🏠","Gratis moln":"☁️","Automation":"🔁","Dolda pärlor":"💎","Design":"🖌️","3D & CAD":"🧊","Media":"🎨","Media-hämtning":"⬇️","Gratis resurser":"🖼️","Webb-UI":"🧩","Spel":"🎮","Dokument":"📄","Ekonomi":"💰","Kod":"💻","Terminal & CLI":"⌨️","Dev tools":"🛠️","Vetenskap":"🔬","Lärande":"📖","Sök":"🔍","Kartor":"🗺️","Webbläsare":"🌐","Community":"🌱","Motorer":"⚙️","Optimering":"⚡","Paket & installation":"📦","Fritt & public domain":"📖"};
+window.CAT_ICONS = {"Hitta verktyg":"🧭","GitHub-stjärnor":"⭐","Ekosystem":"🕸️","Coola sajter":"🎪","AI":"🤖","Claude & AI":"💬","AI-agenter":"🦾","OSINT":"🕵️","Säkerhet":"🛡️","Red Team":"🥷","AI red team":"🤺","Hacking-labb":"🎯","Integritet":"🔒","Självhostat":"🏠","Gratis moln":"☁️","Automation":"🔁","Dolda pärlor":"💎","Design":"🖌️","3D & CAD":"🧊","Media":"🎨","Media-hämtning":"⬇️","Gratis resurser":"🖼️","Webb-UI":"🧩","Spel":"🎮","Dokument":"📄","Ekonomi":"💰","Kod":"💻","Terminal & CLI":"⌨️","Dev tools":"🛠️","Vetenskap":"🔬","Lärande":"📖","Sök":"🔍","Kartor":"🗺️","Webbläsare":"🌐","Community":"🌱","Motorer":"⚙️","Optimering":"⚡","Paket & installation":"📦","Fritt & public domain":"📖"};

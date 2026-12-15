@@ -37,7 +37,7 @@
     { key: "Börja här", icon: "🚀", blurb: "Det allra bästa – perfekt om du är ny. Klicka dig vidare till en värld nedan.", cats: ["__flagship__"] },
     { key: "AI & automation", icon: "🤖", blurb: "Låt datorn göra jobbet: AI-verktyg, AI-agenter och automation.", cats: ["AI", "Claude & AI", "AI-agenter", "Automation"] },
     { key: "Skapa", icon: "🎨", blurb: "Verkstaden för bild, video, musik, 3D, webbdesign och spel.", cats: ["Design", "3D & CAD", "Media", "Media-hämtning", "Gratis resurser", "Webb-UI", "Spel", "Coola sajter", "Fritt & public domain"] },
-    { key: "Säkerhet & integritet", icon: "🔒", blurb: "Skydda dig – och lär dig hacking lagligt i träningslabb.", cats: ["OSINT", "Säkerhet", "Red Team", "Hacking-labb", "Integritet", "Webbläsare"] },
+    { key: "Säkerhet & integritet", icon: "🔒", blurb: "Skydda dig – och lär dig hacking lagligt i träningslabb.", cats: ["OSINT", "Säkerhet", "Red Team", "AI red team", "Hacking-labb", "Integritet", "Webbläsare"] },
     { key: "Bygga & koda", icon: "🖥️", blurb: "Programmera och bygg egna projekt: kod, terminal, dev-verktyg, motorer och optimering.", cats: ["Kod", "Terminal & CLI", "Dev tools", "GitHub-stjärnor", "Motorer", "Optimering", "Paket & installation"] },
     { key: "Äg din data", icon: "🏠", blurb: "Kör egna tjänster och moln i stället för hos ett företag.", cats: ["Självhostat", "Gratis moln", "Ekosystem"] },
     { key: "Lära & veta", icon: "📚", blurb: "Kunskap, vetenskap, kartor, dokument och dolda pärlor.", cats: ["Lärande", "Vetenskap", "Sök", "Kartor", "Community", "Dokument", "Ekonomi", "Dolda pärlor"] },
