@@ -160,6 +160,14 @@
     search.parentNode.appendChild(btn);
   })();
 
+  // --- Exponerings-skolan-knapp (öppnar Exponering-skolan.html: lär dig de farligaste exponeringarna) ---
+  (function addExposure() {
+    if (!search || !search.parentNode) return;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "mapbtn exposurebtn"; btn.title = "Exponerings-skolan — lär dig de farligaste exponeringarna (nybörjarvänligt)"; btn.textContent = "⚠️";
+    btn.onclick = () => { location.href = "Exponering-skolan.html"; };
+    search.parentNode.appendChild(btn);
+  })();
+
   // --- App-kort ---
   function iconEl(t) {
     const box = document.createElement("div"); box.className = "appicon";
