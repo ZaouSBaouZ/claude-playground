@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Claude Playground — Galaxy</title>
+<!--
+  Galaxy — en levande karta över alla verktyg i Claude Playground.
+  Fristående vy. Byggd på IDÉERNA bakom d3-force och force-graph (MIT),
+  men med en egen, lättviktig implementation (phyllotaxis-layout +
+  fjäderfysik på canvas). Ingen kopierad kod.
+-->
+<style>
+  :root{
+    --bg:#05060b; --bg2:#000000;
+    --ink:#f5f5f7; --muted:#9aa0b5;
+    --accent:#d97757; --accent2:#e8a085;
+    --line:rgba(255,255,255,.08);
+    --panel:rgba(12,13,20,.72);
+    --panel-br:rgba(255,255,255,.10);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg2);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink)}
+  #sky{position:fixed;inset:0;display:block;cursor:grab;touch-action:none}
+  #sky.grab{cursor:grabbing}
+  #sky.point{cursor:pointer}
+
+  header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:14px;
+    padding:14px 18px;pointer-events:none}
+  .brand{display:flex;align-items:baseline;gap:10px;pointer-events:auto}
+  .brand b{font-size:22px;letter-spacing:3px;font-weight:800;
+    background:linear-gradient(135deg,#fff,var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand span{font-size:12px;color:var(--muted);letter-spacing:.5px}
+  .spacer{flex:1}
+  .searchwrap{pointer-events:auto;position:relative}
+  #q{width:min(44vw,360px);background:var(--panel);border:1px solid var(--panel-br);color:var(--ink);
+    padding:11px 38px 11px 38px;border-radius:999px;font-size:14px;outline:none;backdrop-filter:blur(10px);
+    transition:border-color .2s,box-shadow .2s}
+  #q:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(217,119,87,.18)}
+  .searchwrap .ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.6;font-size:14px;pointer-events:none}
+  #qcount{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted)}
+  .btns{display:flex;gap:8px;pointer-events:auto}
+  .btn{background:var(--panel);border:1px solid var(--panel-br);color:var(--ink);width:40px;height:40px;
+    border-radius:12px;font-size:17px;cursor:pointer;backdrop-filter:blur(10px);display:grid;place-items:center;
+    transition:transform .12s,border-color .2s,background .2s}
+  .btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .btn.wide{width:auto;padding:0 14px;font-size:13px;gap:6px}
+
+  #tip{position:fixed;z-index:6;max-width:300px;background:var(--panel);border:1px solid var(--panel-br);
+    border-radius:14px;padding:12px 14px;backdrop-filter:blur(12px);box-shadow:0 18px 40px rgba(0,0,0,.5);
+    pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
+  #tip.on{opacity:1;transform:none}
+  #tip .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:4px}
+  #tip .t .dot{width:10px;height:10px;border-radius:50%;flex:none}
+  #tip .d{font-size:12.5px;color:var(--muted);line-height:1.45;margin-bottom:8px}
+  #tip .m{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+  #tip .cat{padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+  #tip .go{color:var(--accent2)}
+
+  #legend{position:fixed;left:14px;bottom:14px;z-index:5;max-width:230px;max-height:46vh;overflow:auto;
+    background:var(--panel);border:1px solid var(--panel-br);border-radius:16px;padding:10px;backdrop-filter:blur(12px)}
+  #legend h4{margin:2px 4px 8px;font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;font-weight:700}
+  .leg{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:9px;cursor:pointer;font-size:12.5px;color:#d8dae6;transition:background .15s}
+  .leg:hover{background:rgba(255,255,255,.06)}
+  .leg .sw{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+  .leg small{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+  #legend::-webkit-scrollbar{width:8px}
+  #legend::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px}
+
+  footer{position:fixed;right:14px;bottom:14px;z-index:5;font-size:11px;color:var(--muted);
+    background:var(--panel);border:1px solid var(--panel-br);padding:7px 12px;border-radius:999px;backdrop-filter:blur(10px)}
+  footer b{color:#cfd2e0;font-weight:600}
+  .hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;font-size:12px;color:var(--muted);
+    background:var(--panel);border:1px solid var(--panel-br);padding:7px 14px;border-radius:999px;backdrop-filter:blur(10px);
+    transition:opacity .4s}
+  @media(max-width:620px){ #legend{display:none} .brand span{display:none} #q{width:52vw} }
+  #err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;z-index:9}
+  #err div{max-width:420px}
+</style>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+
+  <header>
+    <div class="brand"><b>GALAXY</b><span>Claude Playground</span></div>
+    <div class="spacer"></div>
+    <div class="searchwrap">
+      <span class="ic">🔍</span>
+      <input id="q" type="search" placeholder="Sök verktyg, t.ex. bild, osint, backend…" autocomplete="off" spellcheck="false">
+      <span id="qcount"></span>
+    </div>
+    <div class="btns">
+      <button class="btn" id="zin" title="Zooma in">+</button>
+      <button class="btn" id="zout" title="Zooma ut">−</button>
+      <button class="btn wide" id="reset" title="Återställ vy">◎ Centrera</button>
+      <button class="btn wide" id="build" title="Stack Builder — bygg ett system">🧱 Bygg</button>
+      <button class="btn wide" id="home" title="Tillbaka till appen">← Appen</button>
+    </div>
+  </header>
+
+  <div id="tip"></div>
+  <aside id="legend"><h4>Kategorier</h4><div id="legitems"></div></aside>
+  <footer>Byggd på idéerna bakom <b>d3-force</b> &amp; <b>force-graph</b> · egen implementation</footer>
+  <div class="hint" id="hint">Dra för att panorera · skrolla för att zooma · klicka en nod för att öppna</div>
+  <div id="err"><div><h2>Kunde inte ladda datan</h2><p style="color:var(--muted)">Öppna den här sidan från samma mapp som <code>data.js</code>.</p></div></div>
+
+<script src="fuse.min.js"></script>
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var TOOLS = window.TOOLS, CATICONS = window.CAT_ICONS || {};
+  if(!Array.isArray(TOOLS) || !TOOLS.length){ document.getElementById("err").style.display="grid"; return; }
+
+  var canvas = document.getElementById("sky");
+  var ctx = canvas.getContext("2d");
+  var DPR = Math.min(window.devicePixelRatio||1, 2);
+  var W=0, H=0;
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+    canvas.style.width=W+"px"; canvas.style.height=H+"px";
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener("resize", resize); resize();
+
+  // ---- Group tools by category ----
+  var catMap = {};
+  var cats = [];
+  function hueFor(i){ return (i*137.508) % 360; }
+  TOOLS.forEach(function(t){
+    var c = t.c || "Övrigt";
+    if(!catMap[c]){ catMap[c] = {name:c, tools:[], idx:cats.length}; cats.push(catMap[c]); }
+    catMap[c].tools.push(t);
+  });
+  cats.forEach(function(c,i){
+    c.color = "hsl("+Math.round(hueFor(i))+",72%,62%)";
+    c.colorDim = "hsla("+Math.round(hueFor(i))+",60%,55%,.16)";
+    c.icon = CATICONS[c.name] || "•";
+    c.tools.sort(function(a,b){ return (b.r||0)-(a.r||0); });
+    c.clusterR = 34 + Math.sqrt(c.tools.length)*15;
+  });
+
+  // ---- Lay category centers on a ring ----
+  var ringR = Math.max(520, cats.length*58);
+  cats.forEach(function(c,i){
+    c.baseAngle = (i/cats.length)*Math.PI*2;
+    c.ringR = ringR;
+    c.cx=0; c.cy=0;
+  });
+
+  // ---- Build nodes (phyllotaxis home offset within each cluster) ----
+  var GOLDEN = Math.PI*(3-Math.sqrt(5));
+  var nodes = [];
+  cats.forEach(function(c){
+    var n = c.tools.length;
+    c.tools.forEach(function(t,j){
+      var rr = c.clusterR * Math.sqrt((j+0.35)/n);
+      var ang = j*GOLDEN;
+      var rating = (typeof t.r==="number") ? t.r : 4;
+      nodes.push({
+        t:t, cat:c, color:c.color,
+        offR:rr, offA:ang,
+        x:0,y:0,vx:0,vy:0,
+        rad: Math.max(2.4, 2.2 + (rating-3.4)*2.0),
+        flagship: rating>=4.95,
+        hx:0,hy:0
+      });
+    });
+  });
+
+  function computeHomes(time){
+    var spin = time*0.012;
+    var inner = time*0.05;
+    var i,k;
+    for(i=0;i<cats.length;i++){
+      var c=cats[i]; var a=c.baseAngle+spin;
+      c.cx = Math.cos(a)*c.ringR; c.cy = Math.sin(a)*c.ringR;
+    }
+    for(k=0;k<nodes.length;k++){
+      var nd=nodes[k]; var a2=nd.offA+inner;
+      nd.hx = nd.cat.cx + Math.cos(a2)*nd.offR;
+      nd.hy = nd.cat.cy + Math.sin(a2)*nd.offR;
+    }
+  }
+  computeHomes(0);
+  nodes.forEach(function(nd){ nd.x=nd.hx; nd.y=nd.hy; });
+
+  // ---- Camera ----
+  var cam = {x:0,y:0,s:0.5};
+  function fitView(){
+    var pad=120;
+    var span = (ringR + 180)*2;
+    var s = Math.min((W-pad)/span, (H-pad)/span);
+    cam.s = Math.max(0.12, Math.min(s, 1.4));
+    cam.x = 0; cam.y = 0;
+  }
+  fitView();
+  function worldToScreen(x,y){ return [ (x-cam.x)*cam.s + W/2, (y-cam.y)*cam.s + H/2 ]; }
+  function screenToWorld(px,py){ return [ (px-W/2)/cam.s + cam.x, (py-H/2)/cam.s + cam.y ]; }
+
+  // ---- Search (Fuse) ----
+  var matchSet = null;
+  var fuse = (typeof Fuse!=="undefined") ? new Fuse(TOOLS, {
+    keys:["n","d","k","c"], threshold:0.38, ignoreLocation:true, minMatchCharLength:2
+  }) : null;
+  var qEl=document.getElementById("q"), qCount=document.getElementById("qcount");
+  function runSearch(){
+    var v=qEl.value.trim();
+    if(!v){ matchSet=null; qCount.textContent=""; reheat(.5); return; }
+    var res = fuse ? fuse.search(v).map(function(r){return r.item;})
+                   : TOOLS.filter(function(t){return (t.n+" "+t.d+" "+(t.k||"")+" "+t.c).toLowerCase().indexOf(v.toLowerCase())>=0;});
+    matchSet = new Set(res);
+    qCount.textContent = res.length;
+    reheat(.6);
+  }
+  qEl.addEventListener("input", runSearch);
+
+  // ---- Interaction ----
+  var hover=null, dragNode=null, panning=false;
+  var last={x:0,y:0}, downAt={x:0,y:0};
+  var alpha=1;
+  function reheat(a){ alpha=Math.max(alpha,a||0.5); }
+
+  function pick(px,py){
+    var best=null, bestD=1e9;
+    for(var i=nodes.length-1;i>=0;i--){
+      var s=worldToScreen(nodes[i].x,nodes[i].y);
+      var dx=s[0]-px, dy=s[1]-py, d=dx*dx+dy*dy;
+      var rr=(nodes[i].rad*cam.s+7); var lim=Math.max(rr*rr, 16*16);
+      if(d<lim && d<bestD){ best=nodes[i]; bestD=d; }
+    }
+    return best;
+  }
+  function evPos(e){
+    var r=canvas.getBoundingClientRect();
+    var cx = (e.clientX!=null)?e.clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:0);
+    var cy = (e.clientY!=null)?e.clientY:(e.touches&&e.touches[0]?e.touches[0].clientY:0);
+    return [cx-r.left, cy-r.top];
+  }
+
+  canvas.addEventListener("mousedown", function(e){
+    var p=evPos(e); downAt={x:p[0],y:p[1]}; last={x:p[0],y:p[1]};
+    var n=pick(p[0],p[1]);
+    if(n){ dragNode=n; } else { panning=true; canvas.classList.add("grab"); }
+  });
+  window.addEventListener("mousemove", function(e){
+    var p=evPos(e);
+    if(dragNode){
+      var w=screenToWorld(p[0],p[1]); dragNode.x=w[0]; dragNode.y=w[1]; dragNode.vx=dragNode.vy=0; reheat(.4);
+    } else if(panning){
+      cam.x -= (p[0]-last.x)/cam.s; cam.y -= (p[1]-last.y)/cam.s;
+    } else {
+      var n=pick(p[0],p[1]);
+      hover=n; updateTip(e); canvas.classList.toggle("point", !!n);
+    }
+    last={x:p[0],y:p[1]};
+  });
+  window.addEventListener("mouseup", function(e){
+    var p=evPos(e);
+    var dist=Math.hypot(p[0]-downAt.x, p[1]-downAt.y);
+    if(dragNode && dist<5){ openTool(dragNode); }
+    dragNode=null; panning=false; canvas.classList.remove("grab");
+  });
+  canvas.addEventListener("wheel", function(e){
+    e.preventDefault();
+    var p=evPos(e); var w=screenToWorld(p[0],p[1]);
+    var f = Math.pow(1.0015, -e.deltaY);
+    cam.s = Math.max(0.08, Math.min(cam.s*f, 6));
+    var w2=screenToWorld(p[0],p[1]);
+    cam.x += w[0]-w2[0]; cam.y += w[1]-w2[1];
+  }, {passive:false});
+
+  // touch
+  var pinch=null;
+  canvas.addEventListener("touchstart",function(e){
+    if(e.touches.length===1){ var p=evPos(e); downAt={x:p[0],y:p[1]}; last={x:p[0],y:p[1]}; var n=pick(p[0],p[1]); if(n)dragNode=n; else panning=true; }
+    else if(e.touches.length===2){ pinch=touchDist(e); }
+  },{passive:true});
+  canvas.addEventListener("touchmove",function(e){
+    if(e.touches.length===2 && pinch){ var d=touchDist(e); var f=d/pinch; cam.s=Math.max(0.08,Math.min(cam.s*f,6)); pinch=d; return; }
+    var p=evPos(e);
+    if(dragNode){ var w=screenToWorld(p[0],p[1]); dragNode.x=w[0];dragNode.y=w[1];dragNode.vx=dragNode.vy=0; reheat(.4); }
+    else if(panning){ cam.x-=(p[0]-last.x)/cam.s; cam.y-=(p[1]-last.y)/cam.s; }
+    last={x:p[0],y:p[1]};
+  },{passive:true});
+  canvas.addEventListener("touchend",function(e){ dragNode=null; panning=false; pinch=null; },{passive:true});
+  function touchDist(e){ var a=e.touches[0],b=e.touches[1]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); }
+
+  function openTool(n){ try{ window.open(n.t.u, "_blank", "noopener"); }catch(_){ location.href=n.t.u; } }
+
+  var tip=document.getElementById("tip");
+  function updateTip(e){
+    if(!hover){ tip.classList.remove("on"); return; }
+    var t=hover.t;
+    var rr=Math.round(t.r||0);
+    var stars = "★".repeat(rr) + "☆".repeat(Math.max(0,5-rr));
+    tip.innerHTML = '<div class="t"><span class="dot" style="background:'+hover.cat.color+'"></span>'+esc(t.n)+'</div>'+
+      '<div class="d">'+esc(t.d||"")+'</div>'+
+      '<div class="m"><span class="cat">'+esc(hover.cat.icon)+' '+esc(t.c)+'</span><span style="color:'+hover.cat.color+'">'+stars+'</span></div>'+
+      '<div class="m" style="margin-top:6px"><span class="go">Klicka för att öppna ↗</span></div>';
+    tip.classList.add("on");
+    var mx=(e.clientX!=null)?e.clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:0);
+    var my=(e.clientY!=null)?e.clientY:(e.touches&&e.touches[0]?e.touches[0].clientY:0);
+    var x=mx+16, y=my+16;
+    if(x+310>W) x=W-310; if(y+150>H) y=H-150;
+    tip.style.left=x+"px"; tip.style.top=y+"px";
+  }
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+
+  // ---- Buttons ----
+  document.getElementById("zin").onclick=function(){ cam.s=Math.min(cam.s*1.3,6); };
+  document.getElementById("zout").onclick=function(){ cam.s=Math.max(cam.s/1.3,0.08); };
+  document.getElementById("reset").onclick=function(){ fitView(); reheat(.4); };
+  document.getElementById("home").onclick=function(){ location.href="index.html"; };
+
+  // ---- Legend ----
+  var legHost=document.getElementById("legitems");
+  cats.slice().sort(function(a,b){return b.tools.length-a.tools.length;}).forEach(function(c){
+    var el=document.createElement("div"); el.className="leg";
+    el.innerHTML='<span class="sw" style="color:'+c.color+';background:'+c.color+'"></span>'+
+      '<span>'+esc(c.icon)+' '+esc(c.name)+'</span><small>'+c.tools.length+'</small>';
+    el.onclick=function(){ cam.x=c.cx; cam.y=c.cy; cam.s=Math.max(cam.s,0.9); reheat(.3); qEl.value=""; runSearch(); };
+    legHost.appendChild(el);
+  });
+
+  setTimeout(function(){ var h=document.getElementById("hint"); if(h) h.style.opacity="0"; }, 6000);
+
+  // ---- Main loop ----
+  var startTime=performance.now();
+  function frame(now){
+    var time=(now-startTime)/1000;
+    computeHomes(time);
+    var k=0.045, damp=0.86;
+    for(var i=0;i<nodes.length;i++){
+      var nd=nodes[i];
+      if(nd===dragNode) continue;
+      nd.vx = (nd.vx + (nd.hx-nd.x)*k)*damp;
+      nd.vy = (nd.vy + (nd.hy-nd.y)*k)*damp;
+      nd.x += nd.vx; nd.y += nd.vy;
+    }
+    alpha*=0.94; if(alpha<0.02) alpha=0.02;
+    draw(time);
+    requestAnimationFrame(frame);
+  }
+
+  function draw(time){
+    ctx.clearRect(0,0,W,H);
+    var g=ctx.createRadialGradient(W/2,H/2,0, W/2,H/2, Math.max(W,H)*0.75);
+    g.addColorStop(0,"#0a0c16"); g.addColorStop(1,"#000");
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+    var searching = !!matchSet;
+    var showLabels = cam.s>0.55;
+    var i;
+
+    // arms
+    ctx.lineWidth=Math.max(0.4, cam.s*0.6);
+    for(i=0;i<nodes.length;i++){
+      var nd=nodes[i];
+      var s1=worldToScreen(nd.x,nd.y), s2=worldToScreen(nd.cat.cx,nd.cat.cy);
+      if(offscreen(s1)&&offscreen(s2)) continue;
+      var dim = searching && !matchSet.has(nd.t);
+      ctx.strokeStyle = dim ? "rgba(255,255,255,.015)" : nd.cat.colorDim;
+      ctx.beginPath(); ctx.moveTo(s1[0],s1[1]); ctx.lineTo(s2[0],s2[1]); ctx.stroke();
+    }
+
+    // web ring
+    ctx.lineWidth=Math.max(0.5,cam.s*0.7); ctx.strokeStyle="rgba(255,255,255,.07)";
+    ctx.beginPath();
+    for(i=0;i<cats.length;i++){
+      var a=cats[i], b=cats[(i+1)%cats.length];
+      var pa=worldToScreen(a.cx,a.cy), pb=worldToScreen(b.cx,b.cy);
+      ctx.moveTo(pa[0],pa[1]); ctx.lineTo(pb[0],pb[1]);
+    }
+    ctx.stroke();
+
+    // spokes from core to each cluster
+    var core=worldToScreen(0,0);
+    ctx.lineWidth=Math.max(0.5,cam.s*0.7); ctx.strokeStyle="rgba(217,119,87,.10)";
+    ctx.beginPath();
+    for(i=0;i<cats.length;i++){ var pc=worldToScreen(cats[i].cx,cats[i].cy); ctx.moveTo(core[0],core[1]); ctx.lineTo(pc[0],pc[1]); }
+    ctx.stroke();
+
+    // nodes
+    for(i=0;i<nodes.length;i++){
+      var nd2=nodes[i];
+      var s=worldToScreen(nd2.x,nd2.y);
+      if(offscreen(s)) continue;
+      var dim2 = searching && !matchSet.has(nd2.t);
+      var hot = (nd2===hover) || (searching && matchSet.has(nd2.t));
+      var r = nd2.rad*cam.s * (hot?1.5:1);
+      if(dim2){
+        ctx.globalAlpha=0.18; ctx.fillStyle="#6a6f85";
+        ctx.beginPath(); ctx.arc(s[0],s[1],Math.max(1,r*0.7),0,6.2832); ctx.fill();
+        ctx.globalAlpha=1; continue;
+      }
+      if(nd2.flagship || hot){ ctx.shadowColor=nd2.color; ctx.shadowBlur=hot?22:12; }
+      ctx.fillStyle=nd2.color;
+      ctx.beginPath(); ctx.arc(s[0],s[1],Math.max(1.2,r),0,6.2832); ctx.fill();
+      ctx.shadowBlur=0;
+      if(hot){
+        ctx.lineWidth=1.5; ctx.strokeStyle="rgba(255,255,255,.9)";
+        ctx.beginPath(); ctx.arc(s[0],s[1],r+2.5,0,6.2832); ctx.stroke();
+      }
+      if((showLabels && nd2.rad>=4) || hot){
+        ctx.font=(hot?"600 13px":"500 11px")+" -apple-system,Segoe UI,Roboto,sans-serif";
+        ctx.fillStyle = hot? "#fff" : "rgba(230,232,245,.8)";
+        ctx.textAlign="center"; ctx.textBaseline="top";
+        ctx.fillText(nd2.t.n, s[0], s[1]+r+3);
+      }
+    }
+
+    // cluster labels
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    for(i=0;i<cats.length;i++){
+      var cc=cats[i]; var sc=worldToScreen(cc.cx,cc.cy);
+      if(offscreen(sc,140)) continue;
+      ctx.globalAlpha = searching?0.25:1;
+      ctx.font="700 "+Math.max(12,Math.min(22,14*cam.s+6))+"px -apple-system,Segoe UI,Roboto,sans-serif";
+      ctx.shadowColor="#000"; ctx.shadowBlur=8;
+      ctx.fillStyle=cc.color;
+      ctx.fillText(cc.icon+"  "+cc.name, sc[0], sc[1]-cc.clusterR*cam.s-14);
+      ctx.shadowBlur=0; ctx.globalAlpha=1;
+    }
+
+    // central core hub
+    var hub=worldToScreen(0,0);
+    if(!offscreen(hub,260)){
+      var pulse = 1 + 0.08*Math.sin(time*1.6);
+      ctx.shadowColor="#d97757"; ctx.shadowBlur=34;
+      ctx.fillStyle="#d97757";
+      ctx.beginPath(); ctx.arc(hub[0],hub[1],Math.max(5,9*cam.s)*pulse,0,6.2832); ctx.fill();
+      ctx.shadowBlur=0;
+      ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(hub[0],hub[1],Math.max(1.6,3*cam.s),0,6.2832); ctx.fill();
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.shadowColor="#000"; ctx.shadowBlur=10;
+      ctx.fillStyle="rgba(255,255,255,.92)"; ctx.font="800 "+Math.max(12,Math.min(20,11*cam.s+7))+"px -apple-system,Segoe UI,Roboto,sans-serif";
+      ctx.fillText("Claude Playground", hub[0], hub[1]-Math.max(18,20*cam.s));
+      ctx.fillStyle="rgba(230,232,245,.6)"; ctx.font="600 11px -apple-system,Segoe UI,Roboto,sans-serif";
+      ctx.fillText(TOOLS.length+" verktyg · "+cats.length+" kategorier", hub[0], hub[1]+Math.max(18,20*cam.s));
+      ctx.shadowBlur=0;
+    }
+  }
+  function offscreen(s,pad){ pad=pad||40; return s[0]<-pad||s[0]>W+pad||s[1]<-pad||s[1]>H+pad; }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

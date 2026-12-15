@@ -137,6 +137,22 @@
     search.parentNode.appendChild(btn);
   })();
 
+  // --- Galaxy-knapp (öppnar den fristående fysik-vyn galaxy.html) ---
+  (function addGalaxy() {
+    if (!search || !search.parentNode) return;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "mapbtn galaxybtn"; btn.title = "Öppna Galaxy — levande karta över alla verktyg"; btn.textContent = "🌌";
+    btn.onclick = () => { location.href = "galaxy.html"; };
+    search.parentNode.appendChild(btn);
+  })();
+
+  // --- Stack Builder-knapp (öppnar builder.html: bygg ett system lager för lager) ---
+  (function addBuilder() {
+    if (!search || !search.parentNode) return;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "mapbtn builderbtn"; btn.title = "Stack Builder — bygg ett system utåt från kärnan"; btn.textContent = "🧱";
+    btn.onclick = () => { location.href = "builder.html"; };
+    search.parentNode.appendChild(btn);
+  })();
+
   // --- App-kort ---
   function iconEl(t) {
     const box = document.createElement("div"); box.className = "appicon";

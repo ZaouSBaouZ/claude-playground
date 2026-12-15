@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Playground — Stack Builder</title>
+<!--
+  Stack Builder — börja i kärnan (en modell/motor) och bygg utåt, lager för lager.
+  Kryssa i open source-delar; klicka Skapa för en komplett systemritning.
+  Fristående vy. Läser window.TOOLS från data.js. Ingen kopierad kod.
+-->
+<style>
+  :root{
+    --bg:#05060b; --bg2:#000; --ink:#f5f5f7; --muted:#9aa0b5;
+    --accent:#d97757; --accent2:#e8a085; --accent-deep:#b85c3e;
+    --panel:rgba(14,15,23,.78); --panel-br:rgba(255,255,255,.10);
+    --line:rgba(255,255,255,.08); --ok:#4fd48a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:radial-gradient(circle at 50% 40%,#0a0c16,#000 70%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+  a{color:var(--accent2)}
+  header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line)}
+  .brand b{font-size:19px;letter-spacing:2px;font-weight:800;
+    background:linear-gradient(135deg,#fff,var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand span{font-size:12px;color:var(--muted);margin-left:8px}
+  .spacer{flex:1}
+  .lnk{background:var(--panel);border:1px solid var(--panel-br);color:var(--ink);padding:8px 13px;border-radius:10px;
+    font-size:13px;cursor:pointer;text-decoration:none;transition:border-color .2s,transform .12s}
+  .lnk:hover{border-color:var(--accent);transform:translateY(-1px)}
+
+  .wrap{display:grid;grid-template-columns:1fr 420px;height:calc(100vh - 57px)}
+  .stage{position:relative;overflow:hidden}
+  #web{width:100%;height:100%;display:block}
+  .side{border-left:1px solid var(--line);background:var(--bg2);display:flex;flex-direction:column;min-height:0}
+
+  .steprow{display:flex;gap:5px;padding:14px 16px 6px;flex-wrap:wrap}
+  .stepdot{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:5px 9px;border-radius:999px;
+    border:1px solid var(--line);cursor:pointer;transition:.15s;white-space:nowrap}
+  .stepdot.active{color:#fff;border-color:var(--accent);background:rgba(217,119,87,.12)}
+  .stepdot.done{color:var(--ok);border-color:rgba(79,212,138,.4)}
+  .stepdot b{font-weight:700}
+
+  .layerhead{padding:6px 16px 10px}
+  .layerhead h2{margin:0;font-size:20px;display:flex;align-items:center;gap:9px}
+  .layerhead p{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
+  .lsearchwrap{padding:2px 16px 8px;display:flex;flex-direction:column;gap:3px}
+  #lsearch{width:100%;background:var(--panel);border:1px solid var(--panel-br);color:var(--ink);padding:9px 13px;
+    border-radius:10px;font-size:13px;outline:none;transition:border-color .2s,box-shadow .2s}
+  #lsearch:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,119,87,.16)}
+  #lshint{font-size:11px;color:var(--muted);padding-left:3px}
+
+  .opts{flex:1;overflow:auto;padding:4px 16px 10px;display:grid;grid-template-columns:1fr 1fr;gap:9px;align-content:start}
+  .opts::-webkit-scrollbar{width:9px}.opts::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:9px}
+  .opt{position:relative;text-align:left;background:var(--panel);border:1px solid var(--panel-br);border-radius:13px;
+    padding:11px 12px;cursor:pointer;transition:.15s;display:flex;flex-direction:column;gap:3px}
+  .opt:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .opt.sel{border-color:var(--accent);background:rgba(217,119,87,.14);box-shadow:0 0 0 1px var(--accent) inset}
+  .opt .top{display:flex;align-items:center;gap:7px}
+  .opt .ic{font-size:17px;line-height:1}
+  .opt .nm{font-weight:700;font-size:13.5px}
+  .opt .ds{font-size:11.5px;color:var(--muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .opt .chk{position:absolute;top:9px;right:9px;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--panel-br);
+    display:grid;place-items:center;font-size:11px;color:transparent}
+  .opt.sel .chk{background:var(--accent);border-color:var(--accent);color:#fff}
+  .opt .rt{font-size:10.5px;color:var(--accent2);letter-spacing:1px}
+
+  .foot{border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+  .stacklist{font-size:12px;color:var(--muted);max-height:96px;overflow:auto;line-height:1.5}
+  .stacklist b{color:#d8dae6;font-weight:600}
+  .stacklist .pill{display:inline-block;background:rgba(255,255,255,.06);border:1px solid var(--line);
+    border-radius:999px;padding:1px 8px;margin:2px 3px 0 0;color:#e6e8f5;font-size:11px}
+  .navrow{display:flex;gap:9px}
+  .btn{flex:1;padding:12px;border-radius:12px;border:1px solid var(--panel-br);background:var(--panel);color:var(--ink);
+    font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s}
+  .btn:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-deep));border-color:var(--accent);color:#fff;flex:1.4}
+  .btn.primary:disabled{background:#2a2d3a;color:#777}
+
+  #result{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);display:none;
+    align-items:center;justify-content:center;padding:24px}
+  #result.on{display:flex}
+  .sheet{width:min(760px,96vw);max-height:90vh;overflow:auto;background:#0b0d16;border:1px solid var(--panel-br);
+    border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .sheet::-webkit-scrollbar{width:10px}.sheet::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:10px}
+  .sheet .hd{position:sticky;top:0;background:linear-gradient(180deg,#0b0d16,rgba(11,13,22,.9));padding:18px 22px;
+    border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  .sheet .hd .ava{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:20px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-deep))}
+  .sheet .hd h3{margin:0;font-size:17px}
+  .sheet .hd .close{margin-left:auto;background:none;border:1px solid var(--panel-br);color:var(--ink);
+    width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:16px}
+  .sheet .bd{padding:18px 22px 26px}
+  .bp h4{margin:18px 0 8px;font-size:14px;color:var(--accent2);letter-spacing:.3px}
+  .bp h4:first-child{margin-top:0}
+  .bp p{margin:0 0 8px;font-size:13.5px;color:#d2d5e2;line-height:1.55}
+  .bp ul,.bp ol{margin:0 0 10px;padding-left:20px}
+  .bp li{font-size:13.5px;color:#d2d5e2;line-height:1.55;margin:3px 0}
+  .bp code{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
+  .bp pre{background:#07080f;border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow:auto;font-size:12.5px;line-height:1.5}
+  .bp .tool{display:inline-flex;align-items:center;gap:5px;background:rgba(217,119,87,.1);border:1px solid rgba(217,119,87,.3);
+    border-radius:999px;padding:2px 9px;margin:2px 4px 2px 0;font-size:12px;text-decoration:none;color:#f0d9cf}
+  .sheet .act{display:flex;gap:9px;padding:0 22px 20px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ok);color:#042;
+    padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:opacity .3s;z-index:30}
+  .toast.on{opacity:1}
+
+  @media(max-width:860px){ .wrap{grid-template-columns:1fr} .stage{display:none} .side{border-left:none} .opts{grid-template-columns:1fr} }
+  #err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><b>STACK BUILDER</b><span>Claude Playground · bygg ett system utåt från kärnan</span></div>
+    <div class="spacer"></div>
+    <a class="lnk" href="galaxy.html">🌌 Galaxy</a>
+    <a class="lnk" href="index.html">← Appen</a>
+  </header>
+
+  <div class="wrap">
+    <div class="stage"><canvas id="web"></canvas></div>
+    <div class="side">
+      <div class="steprow" id="steprow"></div>
+      <div class="layerhead"><h2 id="ltitle"></h2><p id="ldesc"></p></div>
+      <div class="lsearchwrap"><input id="lsearch" type="search" autocomplete="off" spellcheck="false" placeholder="🔍 Lägg till vilket verktyg som helst i detta lager…"><span id="lshint"></span></div>
+      <div class="opts" id="opts"></div>
+      <div class="foot">
+        <div class="stacklist" id="stacklist"></div>
+        <div class="navrow">
+          <button class="btn" id="prev">← Föregående</button>
+          <button class="btn" id="next">Nästa lager →</button>
+          <button class="btn primary" id="create">✨ Skapa bygge</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="result"><div class="sheet">
+    <div class="hd"><div class="ava">✨</div><h3 id="rtitle">Ditt bygge</h3><button class="close" id="rclose">✕</button></div>
+    <div class="bd"><div class="bp" id="rbody"></div></div>
+    <div class="act"><button class="btn" id="rcopy">📋 Kopiera som text</button><button class="btn" id="rrestart">↺ Börja om</button></div>
+  </div></div>
+
+  <div class="toast" id="toast"></div>
+  <div id="err"><div><h2>Kunde inte ladda datan</h2><p style="color:var(--muted)">Öppna sidan från samma mapp som <code>data.js</code>.</p></div></div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var TOOLS = window.TOOLS;
+  if(!Array.isArray(TOOLS) || !TOOLS.length){ document.getElementById("err").style.display="grid"; return; }
+  var byName = {}; TOOLS.forEach(function(t){ byName[t.n]=t; });
+
+  var LAYERS = [
+    { id:"core",  icon:"🧠", title:"Kärna – modell & motor",
+      role:"kör själva språkmodellen/AI:n och exponerar ett API",
+      desc:"Hjärtat i bygget. Välj en eller flera lokala open source-modeller eller en motor som kör dem.",
+      featured:["Ollama","llama.cpp","LM Studio","Jan","vLLM","LocalAI","Hugging Face","PyTorch","TensorFlow","ONNX Runtime","OmniRoute"], cats:["Motorer"] },
+    { id:"data",  icon:"💾", title:"Minne & data",
+      role:"ger systemet sökbart minne och lagring",
+      desc:"Vektordatabas för AI-minne (RAG) och backend/lagring för din data.",
+      featured:["Qdrant","Weaviate","Redis","Supabase","PocketBase","MinIO","PostgREST"], cats:[] },
+    { id:"frame", icon:"🔗", title:"Ramverk & agent",
+      role:"styr logiken och får AI:n att tänka och agera",
+      desc:"Hur din AI planerar, minns och tar beslut. Enkel kedja eller flera samarbetande agenter.",
+      featured:["LangChain","LangGraph","CrewAI","AutoGen","MetaGPT","OpenHands","Dify","Flowise","AgentGPT"], cats:["AI-agenter"] },
+    { id:"tools", icon:"🛠️", title:"Verktyg & förmågor",
+      role:"låter systemet göra saker i världen",
+      desc:"Vad din AI faktiskt kan göra: söka, skrapa, automatisera flöden, styra webbläsaren.",
+      featured:["n8n","SearXNG","Playwright","Scrapy","browser-use","Whisper","ComfyUI","Stable Diffusion WebUI","scikit-learn","spaCy","Jupyter","Aider"], cats:[] },
+    { id:"ui",    icon:"🖥️", title:"Gränssnitt",
+      role:"är där du använder systemet",
+      desc:"Ett färdigt chatt-UI, en snabb data-app, eller ett eget webb-/skrivbordsgränssnitt.",
+      featured:["Open WebUI","LibreChat","Streamlit","Gradio","Astro","Tauri"], cats:["Webb-UI"] },
+    { id:"host",  icon:"📦", title:"Körning & hosting",
+      role:"paketerar och kör hela bygget",
+      desc:"Var allt bor och körs. Self-host-plattform, proxy med HTTPS, inloggning, privat nät.",
+      featured:["Coolify","Dokploy","Portainer","Caddy","Traefik","Keycloak","Umbrel","Tailscale","Nextcloud"], cats:[] }
+  ];
+
+  LAYERS.forEach(function(L){
+    var seen={}, list=[];
+    L.featured.forEach(function(nm){ if(byName[nm] && !seen[nm]){ seen[nm]=1; list.push(byName[nm]); } });
+    L.cats.forEach(function(c){
+      TOOLS.forEach(function(t){ if(t.c===c && !seen[t.n]){ seen[t.n]=1; list.push(t); } });
+    });
+    L.options = list.slice(0,22);
+  });
+
+  var cur=0;
+  var picks = LAYERS.map(function(){ return []; });
+  try{ var saved=JSON.parse(localStorage.getItem("cp_stack")||"null");
+    if(saved && Array.isArray(saved)){ saved.forEach(function(nm,i){ if(LAYERS[i]&&Array.isArray(nm)){ picks[i]=nm.map(function(n){return byName[n];}).filter(Boolean); } }); }
+  }catch(e){}
+  function persist(){ try{ localStorage.setItem("cp_stack", JSON.stringify(picks.map(function(a){return a.map(function(t){return t.n;});}))); }catch(e){} }
+
+  var steprow=document.getElementById("steprow"), ltitle=document.getElementById("ltitle"), ldesc=document.getElementById("ldesc"),
+      optsEl=document.getElementById("opts"), stacklist=document.getElementById("stacklist"),
+      lsearch=document.getElementById("lsearch"), lshint=document.getElementById("lshint"),
+      prevB=document.getElementById("prev"), nextB=document.getElementById("next"), createB=document.getElementById("create");
+
+  var lq="";   // söktext för aktuellt lager (söker över HELA biblioteket)
+  function matchTool(t,q){ return (t.n+" "+(t.d||"")+" "+(t.k||"")+" "+t.c).toLowerCase().indexOf(q)>=0; }
+  function currentOptions(){
+    var q=lq.trim().toLowerCase();
+    if(q){ return TOOLS.filter(function(t){return matchTool(t,q);}).slice(0,60); }
+    var base=LAYERS[cur].options.slice();
+    picks[cur].forEach(function(t){ if(base.indexOf(t)<0) base.unshift(t); });  // visa redan valda så de går att avmarkera
+    return base;
+  }
+
+  function totalPicks(){ return picks.reduce(function(s,a){return s+a.length;},0); }
+  function isSel(i,t){ return picks[i].indexOf(t)>=0; }
+  function toggle(i,t){ var k=picks[i].indexOf(t); if(k>=0)picks[i].splice(k,1); else picks[i].push(t); persist(); renderSide(); }
+
+  function shortTitle(L){ return L.title.split(" – ")[0].split(" & ")[0]; }
+  function setLayer(i){ cur=i; lq=""; if(lsearch) lsearch.value=""; renderSide(); }
+  if(lsearch){ lsearch.addEventListener("input", function(){ lq=lsearch.value; renderSide(); }); }
+
+  function renderSteps(){
+    steprow.innerHTML="";
+    LAYERS.forEach(function(L,i){
+      var d=document.createElement("div");
+      d.className="stepdot"+(i===cur?" active":"")+(picks[i].length?" done":"");
+      d.innerHTML=L.icon+" <b>"+(i+1)+"</b>";
+      d.title=L.title+(picks[i].length?" · "+picks[i].length+" valda":"");
+      d.onclick=function(){ setLayer(i); };
+      steprow.appendChild(d);
+    });
+  }
+  function renderSide(){
+    var L=LAYERS[cur];
+    renderSteps();
+    ltitle.innerHTML=L.icon+" "+esc(L.title);
+    ldesc.textContent=L.desc;
+    optsEl.innerHTML="";
+    var opts=currentOptions();
+    if(lshint){ lshint.textContent = lq.trim()
+      ? (opts.length+" träffar i hela biblioteket · klicka för att lägga i "+shortTitle(L))
+      : ("Förslag för detta lager · eller sök bland alla "+TOOLS.length+" verktyg"); }
+    if(!opts.length){ optsEl.innerHTML='<div style="grid-column:1/-1;color:#6a6f85;font-size:12.5px;padding:10px 2px">Inga träffar — prova ett annat ord.</div>'; }
+    opts.forEach(function(t){
+      var sel=isSel(cur,t);
+      var rr=Math.round(t.r||0);
+      var el=document.createElement("button"); el.className="opt"+(sel?" sel":"");
+      el.innerHTML='<div class="chk">✓</div>'+
+        '<div class="top"><span class="ic">'+esc(t.e||"•")+'</span><span class="nm">'+esc(t.n)+'</span></div>'+
+        '<div class="ds">'+esc(t.d||"")+'</div>'+
+        '<div class="rt">'+("★".repeat(rr))+("☆".repeat(Math.max(0,5-rr)))+'</div>';
+      el.onclick=function(){ toggle(cur,t); };
+      optsEl.appendChild(el);
+    });
+    var any=totalPicks();
+    if(!any){ stacklist.innerHTML='<span style="color:#6a6f85">Inga val än — börja i kärnan och kryssa i det du vill ha.</span>'; }
+    else{
+      stacklist.innerHTML = LAYERS.map(function(L2,i){
+        if(!picks[i].length) return "";
+        return '<div><b>'+L2.icon+' '+esc(shortTitle(L2))+':</b> '+
+          picks[i].map(function(t){return '<span class="pill">'+esc(t.n)+'</span>';}).join("")+'</div>';
+      }).join("");
+    }
+    prevB.disabled=(cur===0);
+    nextB.disabled=(cur===LAYERS.length-1);
+    createB.disabled=(any<2);
+    createB.textContent = any<2 ? "✨ Välj minst 2 delar" : "✨ Skapa bygge ("+any+")";
+    drawWeb();
+  }
+  prevB.onclick=function(){ if(cur>0) setLayer(cur-1); };
+  nextB.onclick=function(){ if(cur<LAYERS.length-1) setLayer(cur+1); };
+
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+
+  var canvas=document.getElementById("web"), ctx=canvas.getContext("2d"), DPR=Math.min(window.devicePixelRatio||1,2), CW=0,CH=0;
+  function sizeCanvas(){ var r=canvas.parentNode.getBoundingClientRect(); CW=r.width; CH=r.height;
+    canvas.width=Math.round(CW*DPR); canvas.height=Math.round(CH*DPR); ctx.setTransform(DPR,0,0,DPR,0,0); }
+  window.addEventListener("resize",function(){ sizeCanvas(); drawWeb(); });
+
+  function drawWeb(){
+    if(!CW){ sizeCanvas(); }
+    ctx.clearRect(0,0,CW,CH);
+    var cx=CW/2, cy=CH/2;
+    var maxR=Math.min(CW,CH)*0.42;
+    var step=maxR/(LAYERS.length+0.3);
+    var i,j;
+    for(i=0;i<LAYERS.length;i++){
+      var rad=step*(i+1.3);
+      ctx.beginPath(); ctx.arc(cx,cy,rad,0,6.2832);
+      ctx.strokeStyle = (i===cur)?"rgba(217,119,87,.55)":"rgba(255,255,255,.08)";
+      ctx.lineWidth = (i===cur)?2:1; ctx.stroke();
+      ctx.fillStyle=(i===cur)?"#e8a085":"rgba(255,255,255,.35)";
+      ctx.font=(i===cur?"700 ":"500 ")+"12px -apple-system,Segoe UI,Roboto,sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="bottom";
+      ctx.fillText(LAYERS[i].icon+" "+shortTitle(LAYERS[i]), cx, cy-rad-2);
+    }
+    for(i=0;i<LAYERS.length;i++){
+      var rad2=step*(i+1.3), arr=picks[i];
+      for(j=0;j<arr.length;j++){
+        var a = (-Math.PI/2) + (j - (arr.length-1)/2)*0.42;
+        var px=cx+Math.cos(a)*rad2, py=cy+Math.sin(a)*rad2;
+        ctx.strokeStyle="rgba(217,119,87,.22)"; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(px,py); ctx.stroke();
+        ctx.beginPath(); ctx.arc(px,py,5,0,6.2832);
+        ctx.fillStyle="#d97757"; ctx.shadowColor="#d97757"; ctx.shadowBlur=10; ctx.fill(); ctx.shadowBlur=0;
+        ctx.fillStyle="rgba(255,255,255,.88)"; ctx.font="600 11px -apple-system,Segoe UI,Roboto,sans-serif";
+        ctx.textAlign="center"; ctx.textBaseline="top";
+        ctx.fillText(arr[j].n, px, py+7);
+      }
+    }
+    var pulse=1+0.08*Math.sin(Date.now()/500);
+    ctx.beginPath(); ctx.arc(cx,cy,16*pulse,0,6.2832);
+    ctx.fillStyle="#d97757"; ctx.shadowColor="#d97757"; ctx.shadowBlur=26; ctx.fill(); ctx.shadowBlur=0;
+    ctx.fillStyle="#fff"; ctx.font="800 13px -apple-system,Segoe UI,Roboto,sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(picks[0].length?"✦":"?", cx,cy);
+    ctx.fillStyle="rgba(230,232,245,.7)"; ctx.font="600 12px -apple-system,Segoe UI,Roboto,sans-serif";
+    ctx.fillText(totalPicks()+" delar valda", cx, cy+28);
+  }
+  setInterval(function(){ if(document.getElementById("result").className.indexOf("on")<0) drawWeb(); }, 60);
+
+  function role(id){ for(var i=0;i<LAYERS.length;i++) if(LAYERS[i].id===id) return picks[i]; return []; }
+  function names(arr){ return arr.map(function(t){return t.n;}); }
+  function andList(a){ if(!a.length) return ""; if(a.length===1) return a[0]; return a.slice(0,-1).join(", ")+" och "+a[a.length-1]; }
+  function toolChip(t){ return '<a class="tool" href="'+encodeURI(t.u)+'" target="_blank" rel="noopener">'+esc(t.e||"•")+' '+esc(t.n)+'</a>'; }
+
+  function buildBlueprint(){
+    var core=role("core"), data=role("data"), frame=role("frame"), tools=role("tools"), ui=role("ui"), host=role("host");
+    var all=[].concat(core,data,frame,tools,ui,host);
+    var title = core.length ? (names(core)[0] + (all.length>1?("-stacken ("+all.length+" delar)"):"-bygget"))
+                            : ("Ditt bygge ("+all.length+" delar)");
+    var H=[];
+    H.push('<h4>🌌 Översikt</h4>');
+    H.push('<p>Ett system byggt av <b>'+all.length+'</b> open source-delar, staplade lager för lager — '+
+      'precis så som communityn bygger en modern AI-/app-stack: modell → data → ramverk → verktyg → gränssnitt → körning.</p>');
+
+    H.push('<h4>🧱 Din stack</h4>');
+    H.push('<p>'+ LAYERS.map(function(L){
+        var a=picks[LAYERS.indexOf(L)];
+        if(!a.length) return '';
+        return '<b>'+L.icon+' '+esc(L.title)+':</b> '+ a.map(toolChip).join(" ");
+      }).filter(Boolean).join("<br>") +'</p>');
+
+    H.push('<h4>🔗 Så kopplas delarna</h4><ul>');
+    if(core.length) H.push('<li><b>Kärnan</b> ('+esc(andList(names(core)))+') kör språkmodellen och erbjuder ett API som resten pratar med.</li>');
+    if(frame.length) H.push('<li><b>Ramverket</b> ('+esc(andList(names(frame)))+') anropar kärnan, håller koll på tillstånd och bestämmer nästa steg.</li>');
+    if(data.length) H.push('<li><b>Minnet</b> ('+esc(andList(names(data)))+') ger långtidsminne och sökbar data — ramverket hämtar relevant kontext härifrån (RAG).</li>');
+    if(tools.length) H.push('<li><b>Verktygen</b> ('+esc(andList(names(tools)))+') är förmågorna systemet anropar för att söka, skrapa eller automatisera.</li>');
+    if(ui.length) H.push('<li><b>Gränssnittet</b> ('+esc(andList(names(ui)))+') är där du skriver och ser svaren.</li>');
+    if(host.length) H.push('<li><b>Körningen</b> ('+esc(andList(names(host)))+') paketerar allt, sköter HTTPS/inloggning och håller det igång.</li>');
+    if(!core.length&&!frame.length) H.push('<li>Lägg till en kärna (modell/motor) för ett fullständigt dataflöde.</li>');
+    H.push('</ul>');
+
+    H.push('<h4>🧭 Bygg-steg</h4><ol>');
+    var step=[];
+    if(core.length) step.push('Installera kärnan: <b>'+esc(names(core)[0])+'</b> och ladda en öppen modell. Verifiera att API:t svarar lokalt.');
+    if(data.length) step.push('Res upp minnet: starta <b>'+esc(names(data)[0])+'</b> och skapa en samling/tabell för dina dokument.');
+    if(frame.length) step.push('Koppla ramverket <b>'+esc(names(frame)[0])+'</b> mot kärnans API och mot minnet (RAG-hämtning).');
+    if(tools.length) step.push('Registrera verktygen ('+esc(andList(names(tools)))+') som funktioner agenten får anropa.');
+    if(ui.length) step.push('Sätt gränssnittet <b>'+esc(names(ui)[0])+'</b> ovanpå och peka det mot ramverket/API:t.');
+    if(host.length) step.push('Paketera och kör via <b>'+esc(names(host)[0])+'</b> — lägg på HTTPS'+(host.some(function(t){return t.n==="Keycloak";})?' och inloggning':'')+'.');
+    step.push('Testa hela kedjan med ett verkligt exempel, mät, och förbättra en del i taget.');
+    step.forEach(function(s){ H.push('<li>'+s+'</li>'); });
+    H.push('</ol>');
+
+    var cmds=[];
+    if(core.some(function(t){return t.n==="Ollama";})){ cmds.push("# Kärna: Ollama"); cmds.push("ollama pull llama3"); cmds.push("ollama serve   # API på http://localhost:11434"); }
+    if(data.some(function(t){return t.n==="Qdrant";})){ cmds.push("# Minne: Qdrant (vektor-DB)"); cmds.push("docker run -p 6333:6333 qdrant/qdrant"); }
+    if(data.some(function(t){return t.n==="Redis";})){ cmds.push("# Cache: Redis"); cmds.push("docker run -p 6379:6379 redis"); }
+    if(ui.some(function(t){return t.n==="Open WebUI";})){ cmds.push("# UI: Open WebUI"); cmds.push("docker run -p 3000:8080 ghcr.io/open-webui/open-webui:main"); }
+    if(host.some(function(t){return t.n==="Coolify";})){ cmds.push("# Hosting: Coolify (self-host PaaS)"); cmds.push("curl -fsSL https://cdn.coolify.io/coolify/install.sh | bash"); }
+    if(cmds.length){ H.push('<h4>⚡ Startkommandon (exempel)</h4><pre>'+esc(cmds.join("\n"))+'</pre>'); }
+
+    H.push('<h4>🔗 Öppna delarna</h4><p>'+ all.map(toolChip).join(" ") +'</p>');
+    H.push('<p style="color:#6a6f85;font-size:12px;margin-top:14px">Detta är en startritning, inte en garanti — bygg en del i taget och verifiera varje steg innan nästa. Vill du ha en skräddarsydd plan kan FreeHub-assistenten i appen bygga vidare på den här med din egen nyckel.</p>');
+
+    return { html:H.join(""), title:title, text:plain(title,all,step,cmds) };
+  }
+  function plain(title,all,step,cmds){
+    var L=[]; L.push("# "+title.replace(/<[^>]+>/g,"")); L.push("");
+    LAYERS.forEach(function(Lay){ var a=picks[LAYERS.indexOf(Lay)]; if(a.length) L.push(Lay.icon+" "+Lay.title+": "+names(a).join(", ")); });
+    L.push(""); L.push("Bygg-steg:");
+    step.forEach(function(s,i){ L.push((i+1)+". "+s.replace(/<[^>]+>/g,"")); });
+    if(cmds.length){ L.push(""); L.push("Startkommandon:"); cmds.forEach(function(c){ L.push("  "+c); }); }
+    L.push(""); L.push("Länkar:"); all.forEach(function(t){ L.push("  "+t.n+" — "+t.u); });
+    return L.join("\n");
+  }
+
+  var result=document.getElementById("result"), rbody=document.getElementById("rbody"), rtitle=document.getElementById("rtitle");
+  var lastText="";
+  createB.onclick=function(){
+    if(totalPicks()<2) return;
+    var bp=buildBlueprint(); rbody.innerHTML=bp.html; rtitle.textContent=bp.title.replace(/<[^>]+>/g,"");
+    lastText=bp.text; result.className="on";
+  };
+  document.getElementById("rclose").onclick=function(){ result.className=""; };
+  result.addEventListener("click",function(e){ if(e.target===result) result.className=""; });
+  document.getElementById("rrestart").onclick=function(){ picks=LAYERS.map(function(){return [];}); cur=0; lq=""; if(lsearch)lsearch.value=""; persist(); result.className=""; renderSide(); };
+  document.getElementById("rcopy").onclick=function(){
+    try{ navigator.clipboard.writeText(lastText).then(function(){ toast("Kopierat ✓"); }, function(){ fallbackCopy(); }); }
+    catch(e){ fallbackCopy(); }
+  };
+  function fallbackCopy(){ var ta=document.createElement("textarea"); ta.value=lastText; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toast("Kopierat ✓"); }catch(e){ toast("Kunde inte kopiera"); } document.body.removeChild(ta); }
+  var toastEl=document.getElementById("toast"), toastT=null;
+  function toast(m){ toastEl.textContent=m; toastEl.className="toast on"; clearTimeout(toastT); toastT=setTimeout(function(){ toastEl.className="toast"; },1600); }
+
+  sizeCanvas(); renderSide();
+})();
+</script>
+</body>
+</html>
