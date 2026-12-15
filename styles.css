@@ -185,6 +185,9 @@ html.dark .chip:hover{color:#fff;}
 html.dark .app:hover{box-shadow:0 14px 34px rgba(0,0,0,.6), 0 0 0 1px color-mix(in srgb, var(--c1) 40%, transparent), 0 0 30px color-mix(in srgb, var(--c1) 35%, transparent);}
 .app:hover::before{opacity:1;}
 .app:active{transform:scale(.98);}
+.app.kbfocus{outline:2px solid var(--accent);outline-offset:3px;box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);border-color:var(--accent);}
+.webfallback{display:inline-block;margin-top:12px;color:var(--accent);font-weight:600;text-decoration:none;border:1px solid var(--accent);padding:9px 16px;border-radius:12px;transition:background .15s,transform .12s;}
+.webfallback:hover{background:color-mix(in srgb, var(--accent) 14%, transparent);transform:translateY(-1px);}
 
 /* Ikonbricka */
 .appicon{
@@ -433,6 +436,15 @@ html.askopen{overflow:hidden;}
 .arich li{margin:3px 0;}
 .arich .ah{font-weight:800;margin:6px 0 4px;color:var(--ink);}
 .arich code{background:color-mix(in srgb,var(--accent) 12%,var(--card));padding:1px 5px;border-radius:5px;font-size:12px;}
+/* marked.js-utdata (rubriker/kod/länkar/citat) – samstämmig stil */
+.arich h1,.arich h2,.arich h3,.arich h4,.arich h5,.arich h6{font-weight:800;margin:8px 0 4px;color:var(--ink);line-height:1.25;}
+.arich h1{font-size:17px;}.arich h2{font-size:15px;}.arich h3,.arich h4,.arich h5,.arich h6{font-size:13.5px;}
+.arich pre{background:color-mix(in srgb,var(--accent) 10%,var(--card));padding:10px 12px;border-radius:8px;overflow:auto;margin:6px 0 10px;}
+.arich pre code{background:none;padding:0;font-size:12px;line-height:1.5;}
+.arich a{color:var(--accent);font-weight:600;text-decoration:none;}.arich a:hover{text-decoration:underline;}
+.arich strong{font-weight:800;color:var(--ink);}
+.arich blockquote{margin:6px 0;padding:4px 12px;border-left:3px solid var(--accent);opacity:.9;}
+.arich hr{border:none;border-top:1px solid color-mix(in srgb,var(--ink) 15%,transparent);margin:10px 0;}
 .addtool{display:block;margin-top:8px;padding:7px 11px;border-radius:9px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--ink);font-weight:700;font-size:12.5px;cursor:pointer;font-family:inherit;}
 .addtool:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 24%,var(--card));}
 .addtool:disabled{opacity:.6;cursor:default;border-style:dashed;}

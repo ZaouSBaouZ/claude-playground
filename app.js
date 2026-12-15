@@ -54,12 +54,19 @@
   let activeWorld = "Börja här";
   let query = "";
   let webView = false;
+  let kbIndex = -1;
 
   // --- Favoriter ---
   const FAV_KEY = "nat_favs";
   let favs = (function () { try { return JSON.parse(localStorage.getItem(FAV_KEY) || "[]"); } catch (e) { return []; } })();
   const isFav = (t) => favs.indexOf(t.u) >= 0;
   function toggleFav(t) { const i = favs.indexOf(t.u); if (i >= 0) favs.splice(i, 1); else favs.push(t.u); try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (e) {} }
+
+  // --- Nyligen använda ---
+  const RECENT_KEY = "nat_recent";
+  let recent = (function () { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch (e) { return []; } })();
+  function recordRecent(url) { recent = [url].concat(recent.filter((u) => u !== url)).slice(0, 12); try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch (e) {} }
+  function recentTools() { return recent.map((u) => TOOLS.find((t) => t.u === u)).filter(Boolean); }
 
   // --- Hjärnan (one-map): sparade/upptäckta kombinationer, växer över tid ---
   const BRAIN_KEY = "nat_brain";
@@ -177,6 +184,7 @@
     a.appendChild(iconEl(t));
     const label = document.createElement("div"); label.className = "applabel"; label.textContent = t.n; a.appendChild(label);
     const desc = document.createElement("div"); desc.className = "appdesc"; desc.textContent = t.d; a.appendChild(desc);
+    a.addEventListener("click", () => recordRecent(t.u));
     a.appendChild(starsEl(t.r)); return a;
   }
   function sectionEl(cat, items, id, icon) {
@@ -192,7 +200,14 @@
 
   function renderSearch() {
     const list = fuse.search(query.trim()).map((r) => r.item); grid.className = "grid flat"; grid.innerHTML = "";
-    if (!list.length) return emptyMsg("Inga träffar — prova ett annat ord.");
+    if (!list.length) {
+      const q = query.trim(); grid.className = "grid flat"; grid.innerHTML = "";
+      const box = document.createElement("div"); box.className = "empty";
+      box.appendChild(document.createTextNode('Inga träffar i biblioteket för "' + q + '". '));
+      box.appendChild(document.createElement("br"));
+      const a = document.createElement("a"); a.className = "webfallback"; a.href = "https://duckduckgo.com/?q=" + encodeURIComponent(q + " open source"); a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = '🔎 Sök på webben efter "' + q + '"';
+      box.appendChild(a); grid.appendChild(box); countEl.textContent = ""; return;
+    }
     countEl.textContent = list.length + " träffar totalt";
     const row = document.createElement("div"); row.className = "row"; list.forEach((t) => row.appendChild(appCard(t))); grid.appendChild(row);
   }
@@ -205,6 +220,8 @@
       grid.appendChild(sectionEl("⭐ Favoriter", favTools, null, "⭐")); countEl.textContent = favTools.length + " favoriter"; return;
     }
     if (w.cats.indexOf("__flagship__") >= 0) {
+      const rec = recentTools();
+      if (rec.length) grid.appendChild(sectionEl("🕘 Nyligen använda", rec.slice(0, 12), "sec-recent", "🕘"));
       const flags = sortByRank(TOOLS.filter((t) => (t.r || 0) >= 5)).slice(0, 24);
       grid.appendChild(sectionEl("⭐ Flaggskepp", flags, "sec-flagship", "⭐")); countEl.textContent = flags.length + " flaggskepp — välj en värld ovan för mer"; return;
     }
@@ -436,6 +453,15 @@
   }
   function renderRichText(md) {
     const box = document.createElement("div"); box.className = "arich";
+    if (window.marked && window.DOMPurify) {
+      try {
+        const raw = window.marked.parse(String(md || ""), { breaks: true, gfm: true });
+        box.innerHTML = window.DOMPurify.sanitize(raw, { ADD_ATTR: ["target", "rel"] });
+        box.querySelectorAll("a[href]").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+        return box;
+      } catch (e) { box.innerHTML = ""; }
+    }
+    // Fallback (om marked/DOMPurify saknas, t.ex. en offline-kopia utan dem): enkel inbyggd renderare
     md.split(/\n{2,}/).forEach((block) => {
       const lines = block.split("\n").filter((l) => l.trim());
       if (!lines.length) return;
@@ -724,6 +750,7 @@
   }
 
   function render() {
+    kbIndex = -1;
     document.documentElement.classList.toggle("mapmode", !!webView);
     if (webView) return renderWebMap();
     const w = WORLDS.find((x) => x.key === activeWorld) || WORLDS[0];
@@ -739,8 +766,23 @@
     web.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="xMidYMid slice">' + p + "</svg>";
   }
 
-  search.addEventListener("input", (e) => { query = e.target.value; if (query.trim()) { webView = false; const mb = search.parentNode && search.parentNode.querySelector(".mapbtn"); if (mb) mb.classList.remove("on"); } render(); });
+  search.addEventListener("input", (e) => { query = e.target.value; if (query.trim()) { webView = false; const mb = search.parentNode && search.parentNode.querySelector(".mapbtn"); if (mb) mb.classList.remove("on"); } render(); kbIndex = query.trim() ? 0 : -1; kbPaint(); });
   window.addEventListener("resize", drawWeb);
+
+  // --- Tangentbord: gör appen superenkel att använda ---
+  function kbTiles() { return Array.prototype.slice.call(grid.querySelectorAll("a.app")); }
+  function kbPaint() { const tiles = kbTiles(); tiles.forEach((el, i) => el.classList.toggle("kbfocus", i === kbIndex)); if (kbIndex >= 0 && tiles[kbIndex]) tiles[kbIndex].scrollIntoView({ block: "nearest" }); }
+  function kbMove(d) { const tiles = kbTiles(); if (!tiles.length) return; kbIndex = (kbIndex < 0) ? (d > 0 ? 0 : tiles.length - 1) : kbIndex + d; if (kbIndex < 0) kbIndex = tiles.length - 1; if (kbIndex >= tiles.length) kbIndex = 0; kbPaint(); }
+  function kbOpen() { const tiles = kbTiles(); const el = tiles[kbIndex < 0 ? 0 : kbIndex]; if (el) el.click(); }
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || ""; const inOtherField = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) && e.target !== search;
+    if (e.key === "/" && !inOtherField && document.activeElement !== search) { e.preventDefault(); search.focus(); if (search.select) search.select(); return; }
+    if (inOtherField) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") { if (kbTiles().length) { e.preventDefault(); kbMove(1); } }
+    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { if (kbTiles().length) { e.preventDefault(); kbMove(-1); } }
+    else if (e.key === "Enter") { if (kbTiles().length) { e.preventDefault(); kbOpen(); } }
+    else if (e.key === "Escape") { if (search.value) { search.value = ""; query = ""; render(); } else if (document.activeElement === search) { search.blur(); } }
+  });
 
   setActiveWorld(activeWorld);
   if (blurbEl) { const w0 = WORLDS.find((x) => x.key === activeWorld); blurbEl.textContent = w0 ? w0.blurb : ""; }
@@ -752,4 +794,5 @@
     });
   })();
   buildSubChips(activeWorld); drawWeb(); render();
+  try { if (search) search.focus(); } catch (e) {}
 })();

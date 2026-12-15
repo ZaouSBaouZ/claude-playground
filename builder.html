@@ -106,6 +106,16 @@
     padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:opacity .3s;z-index:30}
   .toast.on{opacity:1}
 
+  #aiset{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:24px}
+  #aiset.on{display:flex}
+  .aicard{width:min(460px,96vw);background:#0b0d16;border:1px solid var(--panel-br);border-radius:18px;padding:20px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .aicard h3{margin:0 0 4px;font-size:17px}
+  .aicard p{margin:0 0 6px;color:var(--muted);font-size:12.5px;line-height:1.5}
+  .aicard label{display:block;font-size:11px;color:var(--muted);margin:11px 0 4px}
+  .aicard select,.aicard input{width:100%;background:var(--panel);border:1px solid var(--panel-br);color:var(--ink);padding:9px 11px;border-radius:9px;font-size:13px;outline:none}
+  .aicard select:focus,.aicard input:focus{border-color:var(--accent)}
+  .aicard .row2{display:flex;gap:9px;margin-top:18px}
+
   @media(max-width:860px){ .wrap{grid-template-columns:1fr} .stage{display:none} .side{border-left:none} .opts{grid-template-columns:1fr} }
   #err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px}
 </style>
@@ -139,7 +149,22 @@
   <div id="result"><div class="sheet">
     <div class="hd"><div class="ava">✨</div><h3 id="rtitle">Ditt bygge</h3><button class="close" id="rclose">✕</button></div>
     <div class="bd"><div class="bp" id="rbody"></div></div>
-    <div class="act"><button class="btn" id="rcopy">📋 Kopiera som text</button><button class="btn" id="rrestart">↺ Börja om</button></div>
+    <div class="act"><button class="btn primary" id="rai" title="Skräddarsydd ritning med din egen AI-nyckel">🧠 Fördjupa med AI</button><button class="btn" id="rcopy">📋 Kopiera som text</button><button class="btn" id="rrestart">↺ Börja om</button></div>
+  </div></div>
+
+  <div id="aiset"><div class="aicard">
+    <h3>🧠 AI-läge</h3>
+    <p>Din egen nyckel skriver en skräddarsydd, djupare ritning av exakt din stack. Nyckeln lagras <b>bara lokalt</b> i din webbläsare och delas med appens FreeHub-inställning.</p>
+    <p>⚠️ Kräver att sidan körs via en server (<b>Starta-NAT.cmd</b>) — som öppnad fil blockerar webbläsaren anropet.</p>
+    <label>Agent</label>
+    <select id="aiProv"><option value="claude">Claude (Anthropic) – rekommenderas</option><option value="openai">Lokal / OpenAI-kompatibel (Ollama, LM Studio, OpenRouter)</option></select>
+    <label>Modell</label>
+    <input id="aiModel" type="text" placeholder="claude-opus-5-5">
+    <label>Nyckel</label>
+    <input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <label>Endpoint (för lokal/OpenAI-kompatibel)</label>
+    <input id="aiUrl" type="text" placeholder="http://localhost:11434/v1/chat/completions">
+    <div class="row2"><button class="btn primary" id="aiSave">Spara &amp; kör</button><button class="btn" id="aiCancel">Avbryt</button></div>
   </div></div>
 
   <div class="toast" id="toast"></div>
@@ -403,6 +428,94 @@
     try{ document.execCommand("copy"); toast("Kopierat ✓"); }catch(e){ toast("Kunde inte kopiera"); } document.body.removeChild(ta); }
   var toastEl=document.getElementById("toast"), toastT=null;
   function toast(m){ toastEl.textContent=m; toastEl.className="toast on"; clearTimeout(toastT); toastT=setTimeout(function(){ toastEl.className="toast"; },1600); }
+
+  // ---- AI-läge (delar nyckel med appens FreeHub: nat_ai*) ----
+  var AI_KEY="nat_aikey", AI_URL="nat_aiurl", AI_MODEL="nat_aimodel", AI_PROV="nat_aiprovider";
+  function gLS(k,d){ try{ return localStorage.getItem(k)||d; }catch(e){ return d; } }
+  function sLS(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  async function callAgent(system, user){
+    var prov=gLS(AI_PROV,"claude"), key=gLS(AI_KEY,"");
+    if(prov==="claude"){
+      var model=gLS(AI_MODEL,"claude-opus-5-5")||"claude-opus-5-5";
+      var res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:model,max_tokens:8000,system:system,messages:[{role:"user",content:user}]})});
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      var data=await res.json();
+      if(data.stop_reason==="refusal") throw new Error("avböjt av säkerhetsskäl");
+      return (data.content||[]).filter(function(b){return b.type==="text";}).map(function(b){return b.text;}).join("");
+    }
+    var url=gLS(AI_URL,"https://api.openai.com/v1/chat/completions");
+    var m2=gLS(AI_MODEL,"gpt-4o-mini")||"gpt-4o-mini";
+    var headers={"Content-Type":"application/json"}; if(key) headers["Authorization"]="Bearer "+key;
+    var r2=await fetch(url,{method:"POST",headers:headers,body:JSON.stringify({model:m2,messages:[{role:"system",content:system},{role:"user",content:user}],temperature:0.9})});
+    if(!r2.ok) throw new Error("HTTP "+r2.status);
+    var d2=await r2.json();
+    return (d2.choices&&d2.choices[0]&&d2.choices[0].message&&d2.choices[0].message.content)||"";
+  }
+
+  function stackText(){
+    return LAYERS.map(function(L){ var a=picks[LAYERS.indexOf(L)]; if(!a.length) return "";
+      return L.title+": "+a.map(function(t){return t.n+(t.k?(" ("+t.k+")"):"");}).join(", "); }).filter(Boolean).join("\n");
+  }
+  function aiNote(){ return '<p style="color:#6a6f85;font-size:12px;margin-top:14px">🧠 Skräddarsydd av din egen AI (nyckeln lagras bara lokalt). Startritning, inte en garanti – verifiera varje steg.</p>'; }
+  function renderAI(o){
+    var all=[].concat(role("core"),role("data"),role("frame"),role("tools"),role("ui"),role("host"));
+    if(o.title) rtitle.textContent=String(o.title).replace(/<[^>]+>/g,"");
+    var H=[];
+    if(o.overview){ H.push('<h4>🌌 Översikt</h4><p>'+esc(o.overview)+'</p>'); }
+    if(o.architecture){ H.push('<h4>🔗 Arkitektur & dataflöde</h4><p>'+esc(o.architecture).replace(/\n/g,"<br>")+'</p>'); }
+    if(o.steps&&o.steps.length){ H.push('<h4>🧭 Bygg-steg</h4><ol>'+o.steps.map(function(s){return '<li>'+esc(s)+'</li>';}).join("")+'</ol>'); }
+    if(o.commands&&o.commands.length){ H.push('<h4>⚡ Kommandon</h4><pre>'+esc(o.commands.join("\n"))+'</pre>'); }
+    if(o.superpower){ H.push('<h4>⚡ Superkraft</h4><p>'+esc(o.superpower)+'</p>'); }
+    if(o.risks){ H.push('<h4>⚠️ Se upp med</h4><p>'+esc(o.risks)+'</p>'); }
+    H.push('<h4>🔗 Öppna delarna</h4><p>'+all.map(toolChip).join(" ")+'</p>'+aiNote());
+    rbody.innerHTML=H.join("");
+    var L=["# "+(o.title||"AI-ritning"),""];
+    if(o.overview)L.push(o.overview);
+    if(o.architecture){L.push("");L.push("Arkitektur:");L.push(o.architecture);}
+    if(o.steps){L.push("");L.push("Steg:");o.steps.forEach(function(s,i){L.push((i+1)+". "+s);});}
+    if(o.commands&&o.commands.length){L.push("");L.push("Kommandon:");o.commands.forEach(function(c){L.push("  "+c);});}
+    L.push("");L.push("Länkar:");all.forEach(function(t){L.push("  "+t.n+" — "+t.u);});
+    lastText=L.join("\n");
+  }
+  async function runAI(){
+    var sys="Du är Claude Playgrounds Stack-arkitekt. Du får en open source-stack (lager + verktyg) och ritar det mest kraftfulla, byggbara systemet av EXAKT dessa delar. Tänk som en skicklig, laglig open source-ingenjör: remixa det som finns på smartaste sätt, se icke-uppenbara kopplingar, nå enkel perfektion. Håll dig strikt till de givna verktygen. Svara ENDAST med giltig JSON, inga kodstaket: {\"title\":\"kort slagkraftigt namn\",\"overview\":\"2-3 meningar\",\"architecture\":\"hur delarna kopplas – dataflöde\",\"steps\":[\"konkret steg\"],\"commands\":[\"exempelkommando\"],\"superpower\":\"varför kombon är ovanligt kraftfull\",\"risks\":\"vad man bör se upp med\"}.";
+    var usr="Bygg det mest kraftfulla, byggbara systemet av EXAKT dessa delar, lager för lager:\n"+stackText()+"\n\nHitta synergin mellan delarna och var konkret och byggbar.";
+    rbody.innerHTML='<p style="color:var(--muted)">🧠 Arkitekten ritar din stack…</p>'; result.className="on";
+    try{
+      var txt=await callAgent(sys, usr);
+      var obj=null; try{ obj=JSON.parse(txt.replace(/^```json\s*|\s*```$/g,"").trim()); }catch(e){}
+      if(obj){ renderAI(obj); } else { rtitle.textContent="AI-ritning"; rbody.innerHTML='<h4>🧠 AI-ritning</h4><p>'+esc(txt).replace(/\n/g,"<br>")+'</p>'+aiNote(); lastText=txt; }
+    }catch(err){
+      var fb=buildBlueprint();
+      rbody.innerHTML='<p style="color:#e8a085">AI-läget svarade inte ('+esc(err&&err.message?err.message:"fel")+') – visar den vanliga ritningen i stället. Tips: kör via Starta-NAT.cmd och lägg in din nyckel.</p>'+fb.html;
+      lastText=fb.text;
+    }
+  }
+
+  var aiset=document.getElementById("aiset");
+  document.getElementById("rai").onclick=function(){
+    if(totalPicks()<2) return;
+    var prov=gLS(AI_PROV,"claude"), key=gLS(AI_KEY,"");
+    if(prov==="claude" && !key){ openAISet(); } else { runAI(); }
+  };
+  function openAISet(){
+    document.getElementById("aiProv").value=gLS(AI_PROV,"claude");
+    document.getElementById("aiModel").value=gLS(AI_MODEL,"")||(gLS(AI_PROV,"claude")==="claude"?"claude-opus-5-5":"gpt-4o-mini");
+    document.getElementById("aiKey").value=gLS(AI_KEY,"");
+    document.getElementById("aiUrl").value=gLS(AI_URL,"")||"http://localhost:11434/v1/chat/completions";
+    aiset.className="on";
+  }
+  document.getElementById("aiCancel").onclick=function(){ aiset.className=""; };
+  aiset.addEventListener("click",function(e){ if(e.target===aiset) aiset.className=""; });
+  document.getElementById("aiSave").onclick=function(){
+    sLS(AI_PROV,document.getElementById("aiProv").value);
+    sLS(AI_MODEL,document.getElementById("aiModel").value.trim());
+    sLS(AI_KEY,document.getElementById("aiKey").value.trim());
+    sLS(AI_URL,document.getElementById("aiUrl").value.trim());
+    aiset.className="";
+    if(gLS(AI_KEY,"")||gLS(AI_PROV,"claude")!=="claude") runAI();
+  };
 
   sizeCanvas(); renderSide();
 })();
