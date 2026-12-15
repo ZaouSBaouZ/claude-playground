@@ -294,17 +294,23 @@
     return card;
   }
 
+  function revealLab() {
+    if (!elLabResult) return;
+    try { elLabResult.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { try { elLabResult.scrollIntoView(); } catch (e2) {} }
+    elLabResult.classList.remove("flash"); void elLabResult.offsetWidth; elLabResult.classList.add("flash");
+  }
+
   function doBlupp() {
     if (!elLabResult) return;
-    if (mix.length < 2) { elLabResult.innerHTML = '<div class="labhint">Lägg minst två verktyg i mixern – dra dem hit eller klicka på dem nedan.</div>'; return; }
+    if (mix.length < 2) { elLabResult.innerHTML = '<div class="labhint">Lägg minst två verktyg i mixern – dra dem hit eller klicka på dem nedan.</div>'; revealLab(); return; }
     const rec = findRecipe(mix);
-    if (rec) { saveToBrain(rec); updateColl(); elLabResult.innerHTML = ""; elLabResult.appendChild(resultCard(blueprintFromRecipe(rec, mix))); return; }
+    if (rec) { saveToBrain(rec); updateColl(); elLabResult.innerHTML = ""; elLabResult.appendChild(resultCard(blueprintFromRecipe(rec, mix))); revealLab(); return; }
     if (aiOn) {
       const prov = getLS(AI_PROVIDER, "claude"); const key = getLS(AI_KEY, "");
-      if (key || prov !== "claude") { elLabResult.innerHTML = '<div class="labhint">🧠 FreeHub-arkitekten ritar…</div>'; aiCombo(mix).then((bp) => { elLabResult.innerHTML = ""; elLabResult.appendChild(resultCard(bp)); }).catch((err) => { elLabResult.innerHTML = ""; const note = document.createElement("div"); note.className = "labhint"; note.textContent = "FreeHub-agenten svarade inte (" + (err && err.message ? err.message : "fel") + ") – visar en ritning utan AI i stället. Tips: NÄT behöver köras via en server för att nå Claude."; elLabResult.appendChild(note); elLabResult.appendChild(resultCard(blueprintIdea(mix))); }); return; }
-      elLabResult.innerHTML = ""; elLabResult.appendChild(renderAgentPanel()); return;
+      if (key || prov !== "claude") { elLabResult.innerHTML = '<div class="labhint">🧠 FreeHub-arkitekten ritar…</div>'; revealLab(); aiCombo(mix).then((bp) => { elLabResult.innerHTML = ""; elLabResult.appendChild(resultCard(bp)); revealLab(); }).catch((err) => { elLabResult.innerHTML = ""; const note = document.createElement("div"); note.className = "labhint"; note.textContent = "FreeHub-agenten svarade inte (" + (err && err.message ? err.message : "fel") + ") – visar en ritning utan AI i stället. Tips: Claude Playground behöver köras via en server (Starta-NAT.cmd) för att nå Claude."; elLabResult.appendChild(note); elLabResult.appendChild(resultCard(blueprintIdea(mix))); revealLab(); }); return; }
+      elLabResult.innerHTML = ""; elLabResult.appendChild(renderAgentPanel()); revealLab(); return;
     }
-    elLabResult.innerHTML = ""; elLabResult.appendChild(resultCard(blueprintIdea(mix)));
+    elLabResult.innerHTML = ""; elLabResult.appendChild(resultCard(blueprintIdea(mix))); revealLab();
   }
 
   // Delad agent-motor: samma Claude/lokal-anrop för kombineraren och assistenten.
@@ -345,6 +351,7 @@
     const p = document.createElement("div"); p.className = "agentpanel";
     const prov0 = getLS(AI_PROVIDER, "claude");
     const title = document.createElement("div"); title.className = "aptitle"; title.innerHTML = "⚙ FreeHub-agent <span>din egen nyckel – lagras bara lokalt i din webbläsare</span>"; p.appendChild(title);
+    if (location.protocol === "file:") { const warn = document.createElement("div"); warn.className = "apwarn"; warn.innerHTML = "⚠️ Appen är öppnad som en fil, så <b>AI-läget kan inte nå Claude</b>. Starta i stället via <b>Starta-NAT.cmd</b> i mappen – då fungerar AI-svaren. (Själva Blupp fungerar även som fil.)"; p.appendChild(warn); }
     const mkrow = (label) => { const r = document.createElement("label"); r.className = "aprow"; const s = document.createElement("span"); s.textContent = label; r.appendChild(s); return r; };
     const provSel = document.createElement("select"); provSel.className = "apfield";
     [["claude", "Claude (Anthropic) – rekommenderas, som Omarchy"], ["openai", "Lokal / OpenAI-kompatibel (Ollama, LM Studio, OpenRouter)"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; if (v === prov0) o.selected = true; provSel.appendChild(o); });
@@ -452,8 +459,12 @@
   }
   function assistantLog(role, text, temp) {
     if (!elAskLog) return null;
-    const wrap = document.createElement("div"); wrap.className = "amsg " + role + (temp ? " temp" : "");
-    if (role === "assistant") {
+    const row = document.createElement("div"); row.className = "amsgrow " + role + (temp ? " temp" : "");
+    if (role === "assistant") { const av = document.createElement("div"); av.className = "aava"; av.textContent = "🕸️"; row.appendChild(av); }
+    const wrap = document.createElement("div"); wrap.className = "amsg " + role;
+    if (temp) {
+      wrap.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    } else if (role === "assistant") {
       const addables = [];
       const clean = text.replace(/^\s*\[\+N[ÄA]T\]\s*(.+)$/gim, (m, body) => {
         const p = body.split("|").map((s) => s.trim());
@@ -470,14 +481,15 @@
         wrap.appendChild(b);
       });
     } else { wrap.textContent = text; }
-    elAskLog.appendChild(wrap); elAskLog.scrollTop = elAskLog.scrollHeight; return wrap;
+    row.appendChild(wrap);
+    elAskLog.appendChild(row); elAskLog.scrollTop = elAskLog.scrollHeight; return row;
   }
   async function assistantAsk(goal) {
     if (assistantBusy || !goal) return;
+    assistantLog("user", goal);
     const prov = getLS(AI_PROVIDER, "claude"), key = getLS(AI_KEY, "");
     if (!key && prov === "claude") { assistantLog("assistant", "Jag behöver din egen Claude-nyckel först. Öppna **⚙ Agent** nedan och klistra in den (den sparas bara lokalt i din webbläsare) – eller välj en lokal AI."); openAgentInAssistant(); return; }
     assistantMsgs.push({ role: "user", content: goal });
-    assistantLog("user", goal);
     assistantBusy = true; const think = assistantLog("assistant", "🧠 FreeHub tänker…", true);
     try {
       const pairNote = combinePair ? ("\n\nANVÄNDAREN HAR SLÄPPT IHOP DESSA TVÅ VERKTYG PÅ NÄTKARTAN – utgå från dem och deras specialfunktioner: " + combinePair.map((t) => t.n + " (" + t.c + (t.k ? " – " + t.k : "") + " – " + t.d + ")").join("  +  ") + ". Föreslå FLERA olika, konkreta saker man kan BYGGA av just dem, anpassat efter användarens intresse/syfte.") : "";
@@ -494,7 +506,7 @@
   }
   function openAgentInAssistant() {
     if (!elAskLog) return;
-    const wrap = document.createElement("div"); wrap.className = "amsg assistant";
+    const wrap = document.createElement("div"); wrap.className = "amsg assistant panelmsg";
     wrap.appendChild(renderAgentPanel(() => {
       wrap.remove();
       assistantLog("assistant", "Agent sparad ✔ Fråga mig vad som helst nu.");
@@ -504,15 +516,17 @@
   }
   function greetAssistant() {
     assistantLog("assistant", "Hej! Jag är **FreeHub** – jag känner Claude Playgrounds " + TOOLS.length + " gratis/öppna verktyg. Säg vad du vill bygga eller lösa, så plockar jag ihop de bästa verktygen till en konkret plan. Jag kan också föreslå nya verktyg och lägga in dem i biblioteket.");
+    if (location.protocol === "file:") { assistantLog("assistant", "⚠️ Appen är öppnad som en fil, så jag kan inte nå Claude för att svara. Stäng och starta via **Starta-NAT.cmd** i mappen – då funkar jag fullt ut."); }
   }
   function buildAssistant() {
     if (assistantOverlay) return assistantOverlay;
     const ov = document.createElement("div"); ov.className = "askoverlay"; ov.setAttribute("hidden", "");
     const panel = document.createElement("div"); panel.className = "askpanel";
     const head = document.createElement("div"); head.className = "askhead";
-    const title = document.createElement("div"); title.className = "asktitle"; title.innerHTML = "💬 FreeHub-assistent <span>känner bibliotekets " + TOOLS.length + " verktyg · din egen nyckel</span>";
+    const avh = document.createElement("div"); avh.className = "askava-h"; avh.textContent = "🕸️";
+    const title = document.createElement("div"); title.className = "asktitle"; title.innerHTML = "<span class=\"dot\"></span>FreeHub-assistent <span>känner bibliotekets " + TOOLS.length + " verktyg · din egen nyckel</span>";
     const x = document.createElement("button"); x.type = "button"; x.className = "askclose"; x.textContent = "✕"; x.title = "Stäng"; x.onclick = closeAssistant;
-    head.appendChild(title); head.appendChild(x); panel.appendChild(head);
+    head.appendChild(avh); head.appendChild(title); head.appendChild(x); panel.appendChild(head);
     elAskLog = document.createElement("div"); elAskLog.className = "asklog"; panel.appendChild(elAskLog);
     const chipsRow = document.createElement("div"); chipsRow.className = "askchips";
     ["Bygg mig ett eget Netflix", "Verktyg för att ladda ner och klippa video", "En lokal AI-assistent utan moln", "Överraska mig med en galen kombination"].forEach((q) => {
